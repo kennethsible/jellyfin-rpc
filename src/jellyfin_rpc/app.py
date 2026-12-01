@@ -91,8 +91,8 @@ TOOLTIPS = {
     'RELEASE_OVER_GROUP': 'Prioritizes release artwork over release group artwork for music.',
     'SHOW_JELLYFIN_LOGO': 'Shows a small Jellyfin logo in the bottom right of the poster or album cover.',
     'SHOW_SERVER_NAME': 'Shows your Jellyfin server name as the activity name instead of "Jellyfin".',
-    'HIDE_MEDIA_TITLE': 'Hides the media title from your Discord status using your server name or "Jellyfin".',
-    'ARTIST_IN_STATUS': 'Prioritizes the artist (and album) in your Discord status instead of the track name.',
+    'SHOW_GENERIC_STATUS': 'Shows a generic Discord status for Jellyfin instead of the playing media.',
+    'MUSIC_STATUS_FIELD': 'Controls which metadata field is shown in your Discord status for music.',
     'IMDB_EXTERNAL_LINKS': 'Prioritizes IMDb for external links over other metadata providers.',
     'POLLING_RATE': 'Interval in seconds to poll Jellyfin sessions, or the minimum delay between WebSocket events.',
     'SEEK_THRESHOLD': "Playback jump in seconds required to resync Discord's elapsed timer when seeking.",
@@ -776,9 +776,24 @@ class RPCWindow(QWidget):
         col3.addWidget(self.create_header('Discord Settings'))
         self.create_checkbox(col3, 'SHOW_JELLYFIN_LOGO', 'Show Small Jellyfin Logo')
         self.create_checkbox(col3, 'SHOW_SERVER_NAME', 'Show Jellyfin Server Name')
-        self.create_checkbox(col3, 'HIDE_MEDIA_TITLE', 'Hide Media Title from Status')
-        self.create_checkbox(col3, 'ARTIST_IN_STATUS', 'Prefer Artist in Music Status')
+        self.create_checkbox(col3, 'SHOW_GENERIC_STATUS', 'Show Generic Status Only')
         self.create_checkbox(col3, 'IMDB_EXTERNAL_LINKS', 'Prefer IMDb External Links')
+
+        music_status_layout = QHBoxLayout()
+        music_status_layout.setSpacing(8)
+        label_music_status = QLabel('Music Status Field')
+        label_music_status.setToolTip(WRAPPED_TOOLTIPS['MUSIC_STATUS_FIELD'])
+        music_status_layout.addWidget(label_music_status)
+
+        self.combobox_music_status = QComboBox()
+        self.combobox_music_status.setView(QListView())
+        self.combobox_music_status.setFixedHeight(28)
+        self.combobox_music_status.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.combobox_music_status.setToolTip(WRAPPED_TOOLTIPS['MUSIC_STATUS_FIELD'])
+        self.combobox_music_status.addItems(['Track', 'Artist', 'Album'])
+        self.combobox_music_status.currentTextChanged.connect(self.on_setting_changed)
+        music_status_layout.addWidget(self.combobox_music_status, stretch=1)
+        col3.addLayout(music_status_layout)
 
         col3.addWidget(self.create_header('System Settings'))
         checkbox_startup = QCheckBox('Open Jellyfin RPC on Startup')
@@ -1007,8 +1022,7 @@ class RPCWindow(QWidget):
         checkbox_vars = [
             ('SHOW_SERVER_NAME', False),
             ('SHOW_JELLYFIN_LOGO', True),
-            ('HIDE_MEDIA_TITLE', False),
-            ('ARTIST_IN_STATUS', False),
+            ('SHOW_GENERIC_STATUS', False),
             ('IMDB_EXTERNAL_LINKS', False),
             ('ALWAYS_USE_TMDB', False),
             ('TEXTLESS_POSTERS', False),
@@ -1037,6 +1051,13 @@ class RPCWindow(QWidget):
         self.advanced_vars['PAUSED_TIMEOUT'].setText(
             f'{max(0, self.config.getint("PAUSED_TIMEOUT", 300))}s'
         )
+
+        music_status_field = self.config.get('MUSIC_STATUS_FIELD', 'Track').capitalize()
+        if music_status_field not in ('Track', 'Artist', 'Album'):
+            music_status_field = 'Track'
+        self.combobox_music_status.blockSignals(True)
+        self.combobox_music_status.setCurrentText(music_status_field)
+        self.combobox_music_status.blockSignals(False)
 
         log_level = self.config.get('LOG_LEVEL', 'INFO').upper()
         self.checkbox_log_level.setCurrentText(log_level)
@@ -1067,6 +1088,7 @@ class RPCWindow(QWidget):
         config_parser.set(
             'DEFAULT', 'PAUSED_TIMEOUT', self.advanced_vars['PAUSED_TIMEOUT'].text().rstrip('s')
         )
+        config_parser.set('DEFAULT', 'MUSIC_STATUS_FIELD', self.combobox_music_status.currentText())
         config_parser.set('DEFAULT', 'LOG_LEVEL', self.checkbox_log_level.currentText())
 
         type_mapping = {'MOVIES': 'Movies', 'SHOWS': 'Shows', 'MUSIC': 'Music', 'LIVETV': 'LiveTV'}

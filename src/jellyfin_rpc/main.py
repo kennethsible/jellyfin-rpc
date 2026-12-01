@@ -84,12 +84,22 @@ def load_config(ini_path: str, overrides: list[str] | None = None) -> SectionPro
     migrate_key('REFRESH_RATE', 'POLLING_RATE')
     migrate_key('FILE_HDLR_LEVEL', 'LOG_LEVEL_FILE')
     migrate_key('POSTER_LANGUAGES', 'TMDB_LANGUAGES')
+    migrate_key('HIDE_MEDIA_TITLE', 'SHOW_GENERIC_STATUS')
 
     if config_parser.has_option('DEFAULT', 'SHOW_WHEN_PAUSED'):
         if not config_parser.has_option('DEFAULT', 'PAUSED_TIMEOUT'):
             show_when_paused = config_parser.getboolean('DEFAULT', 'SHOW_WHEN_PAUSED')
             config_parser.set('DEFAULT', 'PAUSED_TIMEOUT', '300' if show_when_paused else '0')
         config_parser.remove_option('DEFAULT', 'SHOW_WHEN_PAUSED')
+        has_legacy_keys = True
+
+    if config_parser.has_option('DEFAULT', 'ARTIST_IN_STATUS'):
+        if not config_parser.has_option('DEFAULT', 'MUSIC_STATUS_FIELD'):
+            artist_in_status = config_parser.getboolean('DEFAULT', 'ARTIST_IN_STATUS')
+            config_parser.set(
+                'DEFAULT', 'MUSIC_STATUS_FIELD', 'Artist' if artist_in_status else 'Track'
+            )
+        config_parser.remove_option('DEFAULT', 'ARTIST_IN_STATUS')
         has_legacy_keys = True
 
     if has_legacy_keys:
@@ -928,9 +938,9 @@ async def sync_presence(
     jf_host = config.get('JELLYFIN_HOST', '').rstrip('/')
     show_server_name = config.getboolean('SHOW_SERVER_NAME', False)
     show_jf_logo = config.getboolean('SHOW_JELLYFIN_LOGO', True)
-    hide_media_title = config.getboolean('HIDE_MEDIA_TITLE', False)
-    artist_in_status = config.getboolean('ARTIST_IN_STATUS', False)
+    show_generic_status = config.getboolean('SHOW_GENERIC_STATUS', False)
     imdb_external_urls = config.getboolean('IMDB_EXTERNAL_LINKS', False)
+    music_status_field = config.get('MUSIC_STATUS_FIELD', 'TRACK').upper()
 
     user_id, server_name = await await_jellyfin_connect(
         jf_session, config, ini_path, show_server_name, polling_rate
@@ -1252,8 +1262,9 @@ async def sync_presence(
                     details_str = state_str = None
                     activity_type = ActivityType.WATCHING
                     status_display_type = (
-                        StatusDisplayType.NAME if hide_media_title else StatusDisplayType.DETAILS
+                        StatusDisplayType.NAME if show_generic_status else StatusDisplayType.DETAILS
                     )
+                    active_music_field = 'TRACK'
                     match media_type:
                         case 'Episode':
                             season = media_dict.get('ParentIndexNumber')
@@ -1274,20 +1285,39 @@ async def sync_presence(
                                 state_str = ' \u2022 '.join(genres[:3])
                             activity_str = details_str
                         case 'Audio':
-                            if artists := media_dict.get('Artists'):
-                                state_str = ', '.join(artists)
-                            if album_name := media_dict.get('Album'):
-                                if state_str:
-                                    state_str += f' \u2022 {album_name}'
-                                else:
-                                    state_str = album_name
-                            details_str = media_dict['Name']
-                            activity_str = details_str
-                            if state_str:
-                                activity_str += f' \u2022 {state_str.split(" \u2022 ")[0]}'
+                            track_name = media_dict['Name']
+                            artists = media_dict.get('Artists')
+                            artists_str = ', '.join(artists) if artists else None
+                            album_name = media_dict.get('Album') or None
+                            if music_status_field == 'ARTIST' and artists_str:
+                                details_str = artists_str
+                                state_str = (
+                                    f'{track_name} \u2022 {album_name}'
+                                    if album_name
+                                    else track_name
+                                )
+                                active_music_field = 'ARTIST'
+                            elif music_status_field == 'ALBUM' and album_name:
+                                details_str = album_name
+                                state_str = (
+                                    f'{track_name} \u2022 {artists_str}'
+                                    if artists_str
+                                    else track_name
+                                )
+                                active_music_field = 'ALBUM'
+                            else:
+                                details_str = track_name
+                                state_str = (
+                                    ' \u2022 '.join(
+                                        part for part in (artists_str, album_name) if part
+                                    )
+                                    or None
+                                )
+                                active_music_field = 'TRACK'
+                            activity_str = track_name
+                            if secondary_str := (artists_str or album_name):
+                                activity_str += f' \u2022 {secondary_str}'
                             activity_type = ActivityType.LISTENING
-                            if artist_in_status and not hide_media_title:
-                                status_display_type = StatusDisplayType.STATE
                         case 'TvChannel':
                             channel_name = (
                                 sanitize_broadcast_title(
@@ -1452,6 +1482,10 @@ async def sync_presence(
                     elif media_type == 'Audio':
                         music_ids = media_dict.get('ProviderIds', {})
                         track_id = music_ids.get('MusicBrainzTrack')
+                        if artist_id := music_ids.get('MusicBrainzArtist') or music_ids.get(
+                            'MusicBrainzAlbumArtist'
+                        ):
+                            artist_id = re.split(r'[;/]', artist_id, 1)[0].strip() or None
                         group_id = music_ids.get('MusicBrainzReleaseGroup')
                         release_id = music_ids.get('MusicBrainzAlbum')
 
@@ -1492,12 +1526,28 @@ async def sync_presence(
                                 cache_session, group_id, cover_release_id
                             )
 
-                        if track_id:
-                            details_url = f'https://musicbrainz.org/track/{track_id}'
+                        track_url = (
+                            f'https://musicbrainz.org/track/{track_id}' if track_id else None
+                        )
+                        artist_url = (
+                            f'https://musicbrainz.org/artist/{artist_id}' if artist_id else None
+                        )
+                        album_url = None
                         if release_over_group and release_id:
-                            state_url = f'https://musicbrainz.org/release/{release_id}'
+                            album_url = f'https://musicbrainz.org/release/{release_id}'
                         elif group_id:
-                            state_url = f'https://musicbrainz.org/release-group/{group_id}'
+                            album_url = f'https://musicbrainz.org/release-group/{group_id}'
+
+                        match active_music_field:
+                            case 'ARTIST':
+                                details_url = artist_url
+                                state_url = track_url or album_url
+                            case 'ALBUM':
+                                details_url = album_url
+                                state_url = track_url or artist_url
+                            case _:
+                                details_url = track_url
+                                state_url = album_url
 
                     elif media_type == 'TvChannel':
                         program_dict = cached_program_dict

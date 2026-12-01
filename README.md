@@ -73,8 +73,8 @@ If running in headless/CLI mode, configuration is loaded from an INI file. If yo
 | `MEDIA_TYPES` | `Movies, Shows, Music, LiveTV` | Comma-separated list of enabled media types. Ordered from highest to lowest display priority (`Movies`, `Shows`, `Music`, `LiveTV`). |
 | `SHOW_JELLYFIN_LOGO` | `true` | Shows a small Jellyfin logo in the bottom right of the poster or album cover. |
 | `SHOW_SERVER_NAME` | `false` | Shows your Jellyfin server name as the activity name instead of "Jellyfin". |
-| `HIDE_MEDIA_TITLE` | `false` | Hides the media title from your Discord status using your server name or "Jellyfin". |
-| `ARTIST_IN_STATUS` | `false` | Prioritizes the artist (and album) in your Discord status instead of the track name. |
+| `SHOW_GENERIC_STATUS` | `false` | Shows a generic Discord status for Jellyfin instead of the playing media. |
+| `MUSIC_STATUS_FIELD` | `Track` | Controls which metadata field is shown in your Discord status for music (`Track`, `Artist`, or `Album`). |
 | `IMDB_EXTERNAL_LINKS` | `false` | Prioritizes IMDb for external links over other metadata providers. |
 | `POLLING_RATE` | `5` | Interval in seconds to poll Jellyfin sessions, or the minimum delay between WebSocket events (if your Jellyfin server and reverse proxy support WebSockets). |
 | `SEEK_THRESHOLD` | `10` | Playback jump in seconds required to resync Discord's elapsed timer when seeking. |
