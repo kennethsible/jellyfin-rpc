@@ -67,6 +67,7 @@ If running in headless/CLI mode, configuration is loaded from an INI file. If yo
 | `ALWAYS_USE_TMDB` | `false` | Uses TMDB as the primary source for posters. Serves as a fallback for missing artwork in Jellyfin when disabled. |
 | `SEASON_OVER_SERIES` | `false` | Prioritizes season posters over series posters for TV shows. |
 | `TEXTLESS_POSTERS` | `false` | Prioritizes textless TMDB posters over language-specific posters. |
+| `POSTER_PADDING` | `Off` | Pads posters to a 1:1 square using [wsrv.nl](https://wsrv.nl/) so that Discord displays the full image (`Off`, `Black`, or `Transparent`). |
 | `SEARCH_MUSICBRAINZ` | `true` | Searches MusicBrainz by artist and album title when IDs are missing in Jellyfin. |
 | `ALWAYS_USE_COVERART` | `false` | Uses the Cover Art Archive as the primary source for album covers. Serves as a fallback for missing artwork in Jellyfin when disabled. |
 | `RELEASE_OVER_GROUP` | `false` | Prioritizes [release](https://musicbrainz.org/doc/Release) artwork over [release group](https://musicbrainz.org/doc/Release_Group) artwork for music. |

@@ -22,7 +22,7 @@ from ipaddress import ip_address
 from json.decoder import JSONDecodeError
 from logging import LogRecord, handlers
 from typing import Any, cast
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 import aiohttp
 import certifi
@@ -541,7 +541,7 @@ async def get_series_poster(
                 data = await response.json()
                 poster = select_poster(data.get('posters', []), languages)
                 if poster and (file_path := poster.get('file_path')):
-                    return f'https://image.tmdb.org/t/p/w185/{file_path}'
+                    return f'https://image.tmdb.org/t/p/w500/{file_path.lstrip("/")}'
                 logger.warning('No Poster Available on TMDB')
         else:
             series_url = f'https://api.themoviedb.org/3/tv/{tmdb_id}'
@@ -555,7 +555,7 @@ async def get_series_poster(
                 response.raise_for_status()
                 data = await response.json()
                 if poster_path := data.get('poster_path'):
-                    return f'https://image.tmdb.org/t/p/w185/{poster_path}'
+                    return f'https://image.tmdb.org/t/p/w500/{poster_path.lstrip("/")}'
                 logger.warning('No Poster Available on TMDB')
     except aiohttp.ClientResponseError as e:
         obfuscated_url = e.request_info.real_url.with_query(None)
@@ -593,7 +593,7 @@ async def get_season_poster(
                 data = await response.json()
                 poster = select_poster(data.get('posters', []), languages)
                 if poster and (file_path := poster.get('file_path')):
-                    return f'https://image.tmdb.org/t/p/w185/{file_path}'
+                    return f'https://image.tmdb.org/t/p/w500/{file_path.lstrip("/")}'
                 logger.warning('No Poster Available on TMDB')
         else:
             season_url = f'https://api.themoviedb.org/3/tv/{tmdb_id}/season/{season}'
@@ -607,7 +607,7 @@ async def get_season_poster(
                 response.raise_for_status()
                 data = await response.json()
                 if poster_path := data.get('poster_path'):
-                    return f'https://image.tmdb.org/t/p/w185/{poster_path}'
+                    return f'https://image.tmdb.org/t/p/w500/{poster_path.lstrip("/")}'
                 logger.warning('No Poster Available on TMDB')
     except aiohttp.ClientResponseError as e:
         obfuscated_url = e.request_info.real_url.with_query(None)
@@ -641,7 +641,7 @@ async def get_movie_poster(
                 data = await response.json()
                 poster = select_poster(data.get('posters', []), languages)
                 if poster and (file_path := poster.get('file_path')):
-                    return f'https://image.tmdb.org/t/p/w185/{file_path}'
+                    return f'https://image.tmdb.org/t/p/w500/{file_path.lstrip("/")}'
                 logger.warning('No Poster Available on TMDB')
         else:
             movie_url = f'https://api.themoviedb.org/3/movie/{tmdb_id}'
@@ -655,7 +655,7 @@ async def get_movie_poster(
                 response.raise_for_status()
                 data = await response.json()
                 if poster_path := data.get('poster_path'):
-                    return f'https://image.tmdb.org/t/p/w185/{poster_path}'
+                    return f'https://image.tmdb.org/t/p/w500/{poster_path.lstrip("/")}'
                 logger.warning('No Poster Available on TMDB')
     except aiohttp.ClientResponseError as e:
         obfuscated_url = e.request_info.real_url.with_query(None)
@@ -969,6 +969,7 @@ async def sync_presence(
     if always_use_tmdb and not tmdb_api_key:
         logger.warning('Missing TMDB API Key')
     season_over_series = config.getboolean('SEASON_OVER_SERIES', False)
+    poster_padding = config.get('POSTER_PADDING', 'Off').upper()
 
     musicbrainz_search = config.getboolean('MUSICBRAINZ_SEARCH', True)
     always_use_coverart = config.getboolean('ALWAYS_USE_COVERART', False)
@@ -1618,6 +1619,17 @@ async def sync_presence(
                                     state_url = f'{details_url}/season/{season}'
                         elif tmdb_id:
                             details_url = f'https://www.themoviedb.org/movie/{tmdb_id}'
+
+                    if (
+                        poster_padding in ('BLACK', 'TRANSPARENT')
+                        and media_type != 'Audio'
+                        and poster_url != 'large_image'
+                    ):
+                        encoded_url = quote(poster_url, safe='')
+                        if poster_padding == 'BLACK':
+                            poster_url = f'https://wsrv.nl/?url={encoded_url}&w=512&h=512&fit=contain&cbg=black'
+                        else:
+                            poster_url = f'https://wsrv.nl/?url={encoded_url}&w=512&h=512&fit=contain&output=png'
 
                     display_name = server_name
                     if (

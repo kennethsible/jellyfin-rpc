@@ -86,6 +86,7 @@ TOOLTIPS = {
     'ALWAYS_USE_TMDB': 'Uses TMDB as the primary source for posters over local Jellyfin artwork.',
     'SEASON_OVER_SERIES': 'Prioritizes season posters over series posters for TV shows.',
     'TEXTLESS_POSTERS': 'Prioritizes textless TMDB posters over language-specific posters.',
+    'POSTER_PADDING': 'Pads posters to a 1:1 square so that Discord displays the full image.',
     'SEARCH_MUSICBRAINZ': 'Searches MusicBrainz by artist and album title when IDs are missing in Jellyfin.',
     'ALWAYS_USE_COVERART': 'Uses the Cover Art Archive as the primary source for album covers over local Jellyfin artwork.',
     'RELEASE_OVER_GROUP': 'Prioritizes release artwork over release group artwork for music.',
@@ -251,12 +252,22 @@ def get_startup_status() -> bool:
 
 
 def open_file(filepath: str) -> None:
-    if sys.platform == 'win32':
-        os.startfile(filepath)  # noqa: S606
-    elif sys.platform == 'darwin':
-        subprocess.call(('open', filepath))
-    elif sys.platform == 'linux':
-        subprocess.call(('xdg-open', filepath))
+    def _open() -> None:
+        try:
+            if sys.platform == 'win32':
+                os.startfile(filepath)  # noqa: S606
+            elif sys.platform == 'darwin':
+                subprocess.run(['open', filepath], stderr=subprocess.PIPE, check=True, text=True)
+            elif sys.platform == 'linux':
+                subprocess.run(
+                    ['xdg-open', filepath], stderr=subprocess.PIPE, check=True, text=True
+                )
+        except (OSError, subprocess.SubprocessError) as e:
+            gui_logger.error(f'Failed to Open File: {e}')
+            if isinstance(e, subprocess.CalledProcessError) and e.stderr:
+                gui_logger.debug(e.stderr.strip())
+
+    threading.Thread(target=_open, daemon=True).start()
 
 
 def setup_logging(log_level: int | str, log_path: str | None = None) -> Queue[LogRecord]:
@@ -645,7 +656,7 @@ class RPCWindow(QWidget):
         self.setWindowTitle(f'Jellyfin RPC v{__version__}')
         if sys.platform != 'darwin':
             self.setWindowIcon(self.icon_bundle)
-        width, height = 860, 625
+        width, height = 860, 640
         self.setMinimumSize(width, height)
         self.resize(width, height)
 
@@ -753,6 +764,22 @@ class RPCWindow(QWidget):
         self.create_checkbox(col2, 'SEASON_OVER_SERIES', 'Prefer Season Poster Over Series')
         self.create_checkbox(col2, 'TEXTLESS_POSTERS', 'Prefer Textless TMDB Posters')
 
+        poster_padding_layout = QHBoxLayout()
+        poster_padding_layout.setSpacing(8)
+        label_poster_padding = QLabel('Poster Padding')
+        poster_padding_layout.addWidget(label_poster_padding)
+
+        self.combobox_poster_padding = QComboBox()
+        self.combobox_poster_padding.setView(QListView())
+        self.combobox_poster_padding.setFixedSize(122, 28)
+        self.combobox_poster_padding.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.combobox_poster_padding.setToolTip(WRAPPED_TOOLTIPS['POSTER_PADDING'])
+        self.combobox_poster_padding.addItems(['Off', 'Black', 'Transparent'])
+        self.combobox_poster_padding.currentTextChanged.connect(self.on_setting_changed)
+        poster_padding_layout.addWidget(self.combobox_poster_padding)
+        poster_padding_layout.addStretch()
+        col2.addLayout(poster_padding_layout)
+
         col2.addWidget(self.create_header('Album Cover Settings'))
         self.create_checkbox(col2, 'SEARCH_MUSICBRAINZ', 'Search MusicBrainz for Missing IDs')
         self.create_checkbox(col2, 'ALWAYS_USE_COVERART', 'Always Use The Cover Art Archive')
@@ -781,18 +808,19 @@ class RPCWindow(QWidget):
 
         music_status_layout = QHBoxLayout()
         music_status_layout.setSpacing(8)
-        label_music_status = QLabel('Music Status Field')
-        label_music_status.setToolTip(WRAPPED_TOOLTIPS['MUSIC_STATUS_FIELD'])
+        label_music_status = QLabel('Music Status Display')
         music_status_layout.addWidget(label_music_status)
 
         self.combobox_music_status = QComboBox()
         self.combobox_music_status.setView(QListView())
-        self.combobox_music_status.setFixedHeight(28)
+        self.combobox_music_status.setFixedSize(122, 28)
         self.combobox_music_status.setCursor(Qt.CursorShape.PointingHandCursor)
         self.combobox_music_status.setToolTip(WRAPPED_TOOLTIPS['MUSIC_STATUS_FIELD'])
-        self.combobox_music_status.addItems(['Track', 'Artist', 'Album'])
+        for value in ('Track', 'Artist', 'Album'):
+            self.combobox_music_status.addItem(f'{value} Name', value)
         self.combobox_music_status.currentTextChanged.connect(self.on_setting_changed)
-        music_status_layout.addWidget(self.combobox_music_status, stretch=1)
+        music_status_layout.addWidget(self.combobox_music_status)
+        music_status_layout.addStretch()
         col3.addLayout(music_status_layout)
 
         col3.addWidget(self.create_header('System Settings'))
@@ -807,16 +835,12 @@ class RPCWindow(QWidget):
 
         col3.addWidget(self.create_header('Advanced Settings'))
 
-        advanced_wrapper = QHBoxLayout()
-        advanced_wrapper.addStretch()
-
-        advanced_layout = QGridLayout()
+        advanced_container = QWidget()
+        advanced_layout = QGridLayout(advanced_container)
+        advanced_layout.setContentsMargins(0, 0, 0, 0)
         advanced_layout.setHorizontalSpacing(8)
         advanced_layout.setVerticalSpacing(8)
-        advanced_wrapper.addLayout(advanced_layout)
-
-        advanced_wrapper.addStretch()
-        col3.addLayout(advanced_wrapper)
+        col3.addWidget(advanced_container, alignment=Qt.AlignmentFlag.AlignLeft)
 
         self.advanced_vars['POLLING_RATE'] = self.create_spinbox_row(
             advanced_layout, 0, 'Polling Rate', default_value=5
@@ -836,6 +860,10 @@ class RPCWindow(QWidget):
         label_log_level = QLabel('Console Log Level')
         label_log_level.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         advanced_layout.addWidget(label_log_level, 3, 0)
+
+        label_width = max(label_music_status.sizeHint().width(), label_log_level.sizeHint().width())
+        label_music_status.setMinimumWidth(label_width)
+        advanced_layout.setColumnMinimumWidth(0, label_width)
 
         self.checkbox_log_level = QComboBox()
         self.checkbox_log_level.setView(QListView())
@@ -1052,11 +1080,17 @@ class RPCWindow(QWidget):
             f'{max(0, self.config.getint("PAUSED_TIMEOUT", 300))}s'
         )
 
+        poster_padding = self.config.get('POSTER_PADDING', 'Off').capitalize()
+        if poster_padding not in ('Off', 'Black', 'Transparent'):
+            poster_padding = 'Off'
+        self.combobox_poster_padding.blockSignals(True)
+        self.combobox_poster_padding.setCurrentText(poster_padding)
+        self.combobox_poster_padding.blockSignals(False)
+
         music_status_field = self.config.get('MUSIC_STATUS_FIELD', 'Track').capitalize()
-        if music_status_field not in ('Track', 'Artist', 'Album'):
-            music_status_field = 'Track'
+        index = self.combobox_music_status.findData(music_status_field)
         self.combobox_music_status.blockSignals(True)
-        self.combobox_music_status.setCurrentText(music_status_field)
+        self.combobox_music_status.setCurrentIndex(max(index, 0))
         self.combobox_music_status.blockSignals(False)
 
         log_level = self.config.get('LOG_LEVEL', 'INFO').upper()
@@ -1088,7 +1122,8 @@ class RPCWindow(QWidget):
         config_parser.set(
             'DEFAULT', 'PAUSED_TIMEOUT', self.advanced_vars['PAUSED_TIMEOUT'].text().rstrip('s')
         )
-        config_parser.set('DEFAULT', 'MUSIC_STATUS_FIELD', self.combobox_music_status.currentText())
+        config_parser.set('DEFAULT', 'POSTER_PADDING', self.combobox_poster_padding.currentText())
+        config_parser.set('DEFAULT', 'MUSIC_STATUS_FIELD', self.combobox_music_status.currentData())
         config_parser.set('DEFAULT', 'LOG_LEVEL', self.checkbox_log_level.currentText())
 
         type_mapping = {'MOVIES': 'Movies', 'SHOWS': 'Shows', 'MUSIC': 'Music', 'LIVETV': 'LiveTV'}
@@ -1248,7 +1283,7 @@ class RPCWindow(QWidget):
     def show_update_banner(self, version_tag: str) -> None:
         releases_url = 'https://github.com/kennethsible/jellyfin-rpc/releases'
         html_content = f'Update Available ({__version__} &rarr; {version_tag})'
-        html_link = f'<a href="{releases_url}" style="color: #3DAEE9; text-decoration: none;">{html_content}</a>'
+        html_link = f'<a href="{releases_url}" style="color: #1f6aa5; text-decoration: none;">{html_content}</a>'
         self.label_update.setText(html_link)
         self.label_update.show()
 
