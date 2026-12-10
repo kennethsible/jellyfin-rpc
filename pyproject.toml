@@ -1,6 +1,6 @@
 [project]
 name = "jellyfin-rpc"
-version = "1.14.2"
+version = "1.15.0"
 description = "Discord RPC for Jellyfin"
 readme = "README.md"
 license = { file = "LICENSE" }
