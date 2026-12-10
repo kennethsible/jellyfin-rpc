@@ -86,7 +86,10 @@ jobs:
           cat << 'EOF' > dist/AppDir/AppRun
           #!/bin/sh
           APPDIR="$(dirname "$(readlink -f "${0}")")"
-          export LD_LIBRARY_PATH="${APPDIR}/usr/lib:${APPDIR}/usr/lib/jellyfin-rpc:${LD_LIBRARY_PATH}"
+          if [ -n "${LD_LIBRARY_PATH}" ]; then
+              export APPIMAGE_LD_LIBRARY_PATH_ORIG="${LD_LIBRARY_PATH}"
+          fi
+          export LD_LIBRARY_PATH="${APPDIR}/usr/lib:${APPDIR}/usr/lib/jellyfin-rpc${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
           exec "${APPDIR}/usr/bin/jellyfin-rpc" "$@"
           EOF
           chmod +x dist/AppDir/AppRun

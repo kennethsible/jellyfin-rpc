@@ -251,6 +251,18 @@ def get_startup_status() -> bool:
     return False
 
 
+def _get_host_env() -> dict[str, str]:
+    env = os.environ.copy()
+    if (is_appimage := 'APPIMAGE' in env) or getattr(sys, 'frozen', False):
+        key = 'APPIMAGE_LD_LIBRARY_PATH_ORIG' if is_appimage else 'LD_LIBRARY_PATH_ORIG'
+        if orig := env.pop(key, None):
+            env['LD_LIBRARY_PATH'] = orig
+        else:
+            env.pop('LD_LIBRARY_PATH', None)
+        env.pop('LD_LIBRARY_PATH_ORIG', None)
+    return env
+
+
 def open_file(filepath: str) -> None:
     def _open() -> None:
         try:
@@ -260,7 +272,11 @@ def open_file(filepath: str) -> None:
                 subprocess.run(['open', filepath], stderr=subprocess.PIPE, check=True, text=True)
             elif sys.platform == 'linux':
                 subprocess.run(
-                    ['xdg-open', filepath], stderr=subprocess.PIPE, check=True, text=True
+                    ['xdg-open', filepath],
+                    env=_get_host_env(),
+                    stderr=subprocess.PIPE,
+                    check=True,
+                    text=True,
                 )
         except (OSError, subprocess.SubprocessError) as e:
             gui_logger.error(f'Failed to Open File: {e}')
