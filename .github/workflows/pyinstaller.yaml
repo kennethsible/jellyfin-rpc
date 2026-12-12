@@ -104,7 +104,7 @@ jobs:
           export ARCH="${ARCH_NAME}"
           UPDATE_INFO="gh-releases-zsync|kennethsible|jellyfin-rpc|latest|*${{ matrix.platform }}*.AppImage.zsync"
           APPIMAGE_NAME="jellyfin-rpc-${VERSION}-${{ matrix.platform }}.AppImage"
-          ./appimagetool.AppDir/AppRun -u "$UPDATE_INFO" dist/AppDir "$APPIMAGE_NAME"
+          ./appimagetool.AppDir/AppRun --no-appstream -u "$UPDATE_INFO" dist/AppDir "$APPIMAGE_NAME"
 
           mv "${APPIMAGE_NAME}"* dist/
           rm -rf dist/AppDir appimagetool.AppDir "appimagetool-${ARCH_NAME}.AppImage"

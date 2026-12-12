@@ -388,7 +388,7 @@ class SegmentedButton(QWidget):
 
         for i, text in enumerate(options):
             button = QPushButton(text)
-            button.setFixedHeight(28)
+            button.setMinimumHeight(28)
             button.setCheckable(True)
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             if i == 0:
@@ -446,7 +446,7 @@ class LibrarySelectorWindow(QDialog):
         layout.addWidget(self.scroll_area)
 
         self.button_save = QPushButton('Save Selection')
-        self.button_save.setFixedHeight(28)
+        self.button_save.setMinimumHeight(28)
         self.button_save.setCursor(Qt.CursorShape.PointingHandCursor)
         self.button_save.clicked.connect(self.save_selection)
         layout.addWidget(self.button_save)
@@ -513,7 +513,7 @@ class TagSelectorWindow(QDialog):
     def __init__(self, parent: QWidget, tag_filter_mode: str, selected_tags: str) -> None:
         super().__init__(parent)
         self.setWindowTitle('Tag Selector')
-        self.resize(210, 300)
+        self.resize(250, 300)
         self.setModal(True)
 
         self.selected_tags = selected_tags
@@ -526,7 +526,7 @@ class TagSelectorWindow(QDialog):
         layout.addWidget(title)
 
         self.tag_input = QLineEdit()
-        self.tag_input.setFixedHeight(28)
+        self.tag_input.setMinimumHeight(28)
         self.tag_input.setPlaceholderText('Type Tag and Press Enter...')
         self.tag_input.returnPressed.connect(self.add_entry_tag)
         layout.addWidget(self.tag_input)
@@ -541,7 +541,7 @@ class TagSelectorWindow(QDialog):
         layout.addWidget(self.scroll_area)
 
         self.button_save = QPushButton('Save Selection')
-        self.button_save.setFixedHeight(28)
+        self.button_save.setMinimumHeight(28)
         self.button_save.setCursor(Qt.CursorShape.PointingHandCursor)
         self.button_save.setAutoDefault(False)
         self.button_save.setDefault(False)
@@ -672,7 +672,7 @@ class RPCWindow(QWidget):
         self.setWindowTitle(f'Jellyfin RPC v{__version__}')
         if sys.platform != 'darwin':
             self.setWindowIcon(self.icon_bundle)
-        width, height = 860, 640
+        width, height = 880, 640
         self.setMinimumSize(width, height)
         self.resize(width, height)
 
@@ -685,8 +685,8 @@ class RPCWindow(QWidget):
         self.label_update.hide()
         main_layout.addWidget(self.label_update, alignment=Qt.AlignmentFlag.AlignCenter)
 
-        grid_layout = QHBoxLayout()
-        grid_layout.setSpacing(35)
+        grid_layout = QGridLayout()
+        grid_layout.setHorizontalSpacing(28)
         main_layout.addLayout(grid_layout, stretch=1)
 
         col1 = QVBoxLayout()
@@ -696,9 +696,11 @@ class RPCWindow(QWidget):
         col3 = QVBoxLayout()
         col3.setSpacing(8)
 
-        grid_layout.addLayout(col1, stretch=1)
-        grid_layout.addLayout(col2, stretch=1)
-        grid_layout.addLayout(col3, stretch=1)
+        grid_layout.addLayout(col1, 0, 0)
+        grid_layout.addLayout(col2, 0, 1)
+        grid_layout.addLayout(col3, 0, 2)
+        for i in range(3):
+            grid_layout.setColumnStretch(i, 1)
 
         col1.addWidget(self.create_header('Jellyfin Settings'))
         self.entries['JELLYFIN_HOST'] = self.create_labeled_entry(
@@ -730,7 +732,7 @@ class RPCWindow(QWidget):
         group_library_layout.addWidget(self.segmented_filter_mode)
 
         button_select_libraries = QPushButton('Select Libraries')
-        button_select_libraries.setFixedHeight(28)
+        button_select_libraries.setMinimumHeight(28)
         button_select_libraries.setCursor(Qt.CursorShape.PointingHandCursor)
         button_select_libraries.clicked.connect(self.select_libraries)
         group_library_layout.addWidget(button_select_libraries)
@@ -749,7 +751,7 @@ class RPCWindow(QWidget):
         group_tag_layout.addWidget(self.segmented_tag_filter_mode)
 
         button_select_tags = QPushButton('Select Tags')
-        button_select_tags.setFixedHeight(28)
+        button_select_tags.setMinimumHeight(28)
         button_select_tags.setCursor(Qt.CursorShape.PointingHandCursor)
         button_select_tags.clicked.connect(self.select_tags)
         group_tag_layout.addWidget(button_select_tags)
@@ -787,7 +789,10 @@ class RPCWindow(QWidget):
 
         self.combobox_poster_padding = QComboBox()
         self.combobox_poster_padding.setView(QListView())
-        self.combobox_poster_padding.setFixedSize(122, 28)
+        self.combobox_poster_padding.setMinimumHeight(28)
+        self.combobox_poster_padding.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToContents
+        )
         self.combobox_poster_padding.setCursor(Qt.CursorShape.PointingHandCursor)
         self.combobox_poster_padding.setToolTip(WRAPPED_TOOLTIPS['POSTER_PADDING'])
         self.combobox_poster_padding.addItems(['Off', 'Black', 'Transparent'])
@@ -829,7 +834,8 @@ class RPCWindow(QWidget):
 
         self.combobox_music_status = QComboBox()
         self.combobox_music_status.setView(QListView())
-        self.combobox_music_status.setFixedSize(122, 28)
+        self.combobox_music_status.setMinimumHeight(28)
+        self.combobox_music_status.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
         self.combobox_music_status.setCursor(Qt.CursorShape.PointingHandCursor)
         self.combobox_music_status.setToolTip(WRAPPED_TOOLTIPS['MUSIC_STATUS_FIELD'])
         for value in ('Track', 'Artist', 'Album'):
@@ -883,7 +889,8 @@ class RPCWindow(QWidget):
 
         self.checkbox_log_level = QComboBox()
         self.checkbox_log_level.setView(QListView())
-        self.checkbox_log_level.setFixedHeight(28)
+        self.checkbox_log_level.setMinimumHeight(28)
+        self.checkbox_log_level.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
         self.checkbox_log_level.setCursor(Qt.CursorShape.PointingHandCursor)
         self.checkbox_log_level.addItems(
             ['DEBUG', 'VERBOSE', 'INFO', 'WARNING', 'ERROR', 'CRITICAL']
@@ -891,17 +898,27 @@ class RPCWindow(QWidget):
         self.checkbox_log_level.currentTextChanged.connect(self.on_setting_changed)
         advanced_layout.addWidget(self.checkbox_log_level, 3, 1, 1, 3)
 
+        combo_width = max(
+            self.combobox_poster_padding.sizeHint().width(),
+            self.combobox_music_status.sizeHint().width(),
+            self.checkbox_log_level.sizeHint().width(),
+            126,
+        )
+        self.combobox_poster_padding.setMinimumWidth(combo_width)
+        self.combobox_music_status.setMinimumWidth(combo_width)
+        self.checkbox_log_level.setMinimumWidth(combo_width)
+
         button_layout = QHBoxLayout()
         button_layout.setSpacing(10)
         button_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         button_open_ini = QPushButton('Open INI')
-        button_open_ini.setFixedSize(100, 28)
+        button_open_ini.setMinimumSize(100, 28)
         button_open_ini.setCursor(Qt.CursorShape.PointingHandCursor)
         button_open_ini.clicked.connect(lambda: open_file(self.ini_path))
 
         button_open_log = QPushButton('Open Log')
-        button_open_log.setFixedSize(100, 28)
+        button_open_log.setMinimumSize(100, 28)
         button_open_log.setCursor(Qt.CursorShape.PointingHandCursor)
         button_open_log.clicked.connect(lambda: open_file(self.log_path))
 
@@ -912,9 +929,13 @@ class RPCWindow(QWidget):
         col3.addLayout(button_layout)
         col3.addStretch()
 
+        max_col_width = max(col.sizeHint().width() for col in (col1, col2, col3))
+        for i in range(3):
+            grid_layout.setColumnMinimumWidth(i, max_col_width)
+
         main_layout.addSpacing(6)
         self.button_connect = QPushButton('Connect')
-        self.button_connect.setFixedSize(130, 28)
+        self.button_connect.setMinimumSize(130, 28)
         self.button_connect.setCursor(Qt.CursorShape.PointingHandCursor)
         self.button_connect.clicked.connect(self.toggle_connection)
         main_layout.addWidget(self.button_connect, alignment=Qt.AlignmentFlag.AlignCenter)
@@ -956,13 +977,12 @@ class RPCWindow(QWidget):
         container.setContentsMargins(0, 0, 0, 0)
 
         label = QLabel(label_text)
-        label.setStyleSheet('margin-top: -4px;')
         if tooltip:
             label.setToolTip(tooltip)
         container.addWidget(label)
 
         entry = QLineEdit()
-        entry.setFixedHeight(28)
+        entry.setMinimumHeight(28)
         entry.setPlaceholderText(placeholder)
         if obfuscate:
             entry.setEchoMode(QLineEdit.EchoMode.Password)
@@ -1001,7 +1021,8 @@ class RPCWindow(QWidget):
         button_dec.setCursor(Qt.CursorShape.PointingHandCursor)
 
         entry = QLineEdit()
-        entry.setFixedSize(50, 28)
+        entry.setMinimumSize(54, 28)
+        entry.setMaximumWidth(60)
         entry.setAlignment(Qt.AlignmentFlag.AlignCenter)
         entry.setValidator(QIntValidator(min_value, max_value, self))
 
@@ -1473,9 +1494,6 @@ def apply_theme(app: QApplication, bundle_dir: str) -> None:
             background-color: #2a2d2e;
             color: #7a8489;
             border-color: #3e4244;
-        }
-        QComboBox {
-            padding-right: 24px;
         }
         QComboBox:hover {
             border-color: #3daee9;
