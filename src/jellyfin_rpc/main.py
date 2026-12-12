@@ -800,6 +800,25 @@ def resolve_movie_provider_urls(
     return None, None
 
 
+def patch_pypresence_win32() -> None:
+    import pypresence.baseclient as _pypresence_baseclient
+
+    def _get_ipc_path(pipe: int | None = None) -> str | None:
+        socket_prefix = 'discord-ipc-' if pipe is None else f'discord-ipc-{pipe}'
+        try:
+            if entries := sorted(
+                entry.path
+                for entry in os.scandir(r'\\?\pipe')
+                if entry.name.startswith(socket_prefix)
+            ):
+                return entries[0]
+        except OSError:
+            pass
+        return None
+
+    cast(Any, _pypresence_baseclient).get_ipc_path = _get_ipc_path
+
+
 def check_discord_connect(discord_rpc: AioPresence) -> bool:
     reader = getattr(discord_rpc, 'sock_reader', None)
     writer = getattr(discord_rpc, 'sock_writer', None)
@@ -1732,6 +1751,8 @@ async def monitor_activity(
     session_timeout: int,
     stale_grace_period: int,
 ) -> None:
+    if sys.platform == 'win32':
+        patch_pypresence_win32()
     client_id = config.get('DISCORD_CLIENT_ID', CLIENT_ID)
     discord_rpc = AioPresence(client_id)
     await await_discord_connect(discord_rpc, polling_rate)
